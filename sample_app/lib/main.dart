@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'createWallet.dart';
 import 'restoreWallet.dart';
+import 'validate_address.dart';
 
 void main() {
   runApp(const MyApp());
@@ -80,6 +81,7 @@ class HomePage extends StatelessWidget {
                 // Title
                 const Text(
                   'Beldex Offline Wallet Address Generator',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
@@ -119,7 +121,18 @@ class HomePage extends StatelessWidget {
                     _fadeRoute(const RestoreWalletPage()),
                   ),
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: 16),
+                //  Validate Address
+                _OutlinedActionButton(
+                  label: 'Validate Address',
+                  icon: Icons.verified_rounded,
+                  onTap: () => Navigator.push(
+                    context,
+                    _fadeRoute(const ValidateAddressPage()),
+                  ),
+                ),
+
+                const SizedBox(height: 40), 
               ],
             ),
           ),

@@ -111,8 +111,7 @@ build-windows/wallet/libwallet.dll
 Supported ABIs: arm64-v8a, armeabi-v7a, x86_64
 
 ```
-wget https://boostorg.jfrog.io/artifactory/main/release/1.83.0/source/boost_1_83_0.tar.gz)
-tar -xf boost_1_83_0.tar.gz
+wget https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar -xzf boost_1_83_0.tar.gz
 ./bootstrap.sh
 ./b2 --clean-all
 ```
@@ -120,77 +119,57 @@ tar -xf boost_1_83_0.tar.gz
 - Edit-file: `nano user-config.jam`
 Add:
 ```
-#using clang : android
-  : /path/to/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi21-clang++
+# ===== armeabi-v7a (32-bit ARM) =====
+using clang : android_arm
+  : /root/Android/Sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi21-clang++
   : <cxxflags>"--target=armv7-none-linux-androideabi21 -fPIC"
     <linkflags>"--target=armv7-none-linux-androideabi21"
   ;
-#arm64-v8a (64-bit ARM)
-using clang : android64
-  : /path/to/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang++
+
+# ===== arm64-v8a (64-bit ARM) =====
+using clang : android_arm64
+  : /root/Android/Sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang++
   : <cxxflags>"--target=aarch64-none-linux-android21 -fPIC"
     <linkflags>"--target=aarch64-none-linux-android21"
   ;
-x86_64
-#using clang : android_x86_64
-  : /path/to/ndk/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android21-clang++
+
+# ===== x86_64 =====
+using clang : android_x86_64
+  : /root/Android/Sdk/ndk/26.1.10909125/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android21-clang++
   : <cxxflags>"--target=x86_64-none-linux-android21 -fPIC"
     <linkflags>"--target=x86_64-none-linux-android21"
   ;
+
   ```
 
 - Build Boost for  Android:
 armeabi-v7a
 ```
-./b2 toolset=clang-android \
-  target-os=android \
-  architecture=arm \
-  address-model=32 \
-  threading=multi \
-  --prefix=./stage/armeabi-v7a \
-  --with-system --with-thread --with-atomic \
-  --with-serialization --with-program_options --with-date_time \
-  install
+./b2 --user-config=./user-config.jam toolset=clang-android_arm target-os=android architecture=arm address-model=32 threading=multi --prefix=./stage/armeabi-v7a --with-system --with-thread --with-atomic --with-serialization --with-program_options --with-date_time install
   ```
 
 arm64-v8a
 ```
-./b2 toolset=clang-android64 \
-  target-os=android \
-  architecture=arm \
-  address-model=64 \
-  threading=multi \
-  --prefix=./stage/arm64-v8a \
-  --with-system --with-thread --with-atomic \
-  --with-serialization --with-program_options --with-date_time \
-  install
+./b2 --user-config=./user-config.jam toolset=clang-android_arm64 target-os=android architecture=arm address-model=64 threading=multi --prefix=./stage/arm64-v8a --with-system --with-thread --with-atomic --with-serialization --with-program_options --with-date_time install
   ```
 
 x86_64
 ```
-./b2 toolset=clang-android_x86_64 \
-  target-os=android \
-  architecture=x86 \
-  address-model=64 \
-  threading=multi \
-  --prefix=./stage/x86_64 \
-  --with-system --with-thread --with-atomic \
-  --with-serialization --with-program_options --with-date_time \
-  install
+./b2 \
+toolset=clang \
+target-os=android \
+architecture=x86 \
+address-model=64 \
+link=static \
+threading=multi \
+variant=release \
+--with-system \
+--with-thread \
+--with-program_options \
+--with-serialization \
+--stagedir=stage/x86_64 \
+-j$(nproc)
+
   ```
-
-## Project build:
-```
-chmod +x build_all_android.sh
-./build_all_android.sh
-```
-
-Output:
-
-build-android/
-  arm64-v8a/libwallet.so
-  armeabi-v7a/libwallet.so
-  x86_64/libwallet.so
-
 
 

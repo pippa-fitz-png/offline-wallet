@@ -12,6 +12,9 @@ typedef RestoreWalletDart = Pointer<Utf8> Function(Pointer<Utf8> input_seed);
 typedef FreeStringC = Void Function(Pointer<Utf8> ptr);
 typedef FreeStringDart = void Function(Pointer<Utf8> ptr);
 
+typedef ValidateAddressC = Pointer<Utf8> Function(Pointer<Utf8> address);
+typedef ValidateAddressDart = Pointer<Utf8> Function(Pointer<Utf8> address);
+
 class WalletPayload {
   const WalletPayload({
     required this.address,
@@ -62,6 +65,48 @@ class WalletPayload {
   }
 }
 
+class AddressValidation {
+  const AddressValidation({
+    required this.valid,
+    required this.type,
+    required this.network,
+    required this.spendPub,
+    required this.viewPub,
+    required this.paymentId,
+  });
+
+  final bool valid;
+  final String type;
+  final String network;
+  final String spendPub;
+  final String viewPub;
+  final String paymentId;
+
+  static AddressValidation fromCombinedString(String payload) {
+    final parts = payload.split(':::');
+
+    return AddressValidation(
+      valid: parts.isNotEmpty && parts[0] == '1',
+      type: parts.length > 1 ? parts[1] : '',
+      network: parts.length > 2 ? parts[2] : '',
+      spendPub: parts.length > 3 ? parts[3] : '',
+      viewPub: parts.length > 4 ? parts[4] : '',
+      paymentId: parts.length > 5 ? parts[5] : '',
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'valid': valid,
+      'type': type,
+      'network': network,
+      'spend_pub': spendPub,
+      'view_pub': viewPub,
+      'payment_id': paymentId,
+    };
+  }
+}
+
 class WalletFfi {
   static final WalletFfi _instance = WalletFfi._internal();
   factory WalletFfi() => _instance;
@@ -70,6 +115,7 @@ class WalletFfi {
   late GenerateWalletDart _generateWallet;
   late RestoreWalletDart _restoreWallet;
   late FreeStringDart _freeString;
+  late ValidateAddressDart _validateAddress;
 
   WalletFfi._internal() {
     _lib = _openLibrary();
@@ -87,6 +133,10 @@ class WalletFfi {
 
     _freeString =
         _lib.lookup<NativeFunction<FreeStringC>>('ffi_free').asFunction();
+ 
+   _validateAddress =
+    _lib
+        .lookup<NativeFunction<ValidateAddressC>>('ffi_validate_address').asFunction();
   }
 
   DynamicLibrary _openLibrary() {
@@ -113,19 +163,19 @@ class WalletFfi {
     return DynamicLibrary.process();
   }
 
-  DynamicLibrary _openAndroidLibrary() {
-    switch (Abi.current()) {
-      case Abi.androidArm:
-      case Abi.androidArm64:
-      case Abi.androidX64:
-        // Android picks the correct ABI-specific libwallet.so from the APK/AAB.
-        return DynamicLibrary.open('libwallet.so');
-      default:
-        throw UnsupportedError(
-          'Unsupported Android ABI for libwallet.so: ${Abi.current()}',
-        );
-    }
+ DynamicLibrary _openAndroidLibrary() {
+  switch (Abi.current()) {
+    case Abi.androidArm:
+    case Abi.androidArm64:
+    case Abi.androidX64:
+      return DynamicLibrary.open('libwallet.so');
+
+    default:
+      throw UnsupportedError(
+        'Unsupported Android ABI: ${Abi.current()}',
+      );
   }
+}
 
   /// Generates a new wallet returning `{ 'address': String, 'seeds': String }`
   Map<String, String> generateNewWallet() {
@@ -162,4 +212,26 @@ class WalletFfi {
       malloc.free(inputSeedPtr);
     }
   }
+
+  /// Validates a wallet address returning `{ 'valid': bool, 'type': String, 'network': String }`
+  Map<String, dynamic> validateAddress(String address) {
+    final addressPtr = address.toNativeUtf8();
+
+    try {
+      final Pointer<Utf8> resultPtr = _validateAddress(addressPtr);
+      if (resultPtr == nullptr) {
+        throw Exception('Failed to validate address via FFI');
+      }
+
+      final String resultString = resultPtr.toDartString();
+
+      // Free the C string memory to avoid leaks
+      _freeString(resultPtr);
+
+      return AddressValidation.fromCombinedString(resultString).toMap();
+    } finally {
+      malloc.free(addressPtr);
+    }
+  }
+
 }
